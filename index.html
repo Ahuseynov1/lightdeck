@@ -36,13 +36,19 @@ const log=t=>$('log').textContent+='\n'+t;
 let buf='',done;
 $('con').onclick=async()=>{
  if(!navigator.bluetooth){log('No Web Bluetooth here. On iPhone, open this page in Bluefy.');return}
+ let step='choosing the adapter';
  try{
+  log('Choosing adapter...');
   const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:P.map(p=>p[0])});
+  step='connecting';log('Connecting to '+(d.name||'unnamed device')+'...');
   const g=await d.gatt.connect();
+  step='finding the adapter service';log('Connected.');
   let rx,tx;
   for(const[s,n,w]of P){try{const sv=await g.getPrimaryService(s);rx=await sv.getCharacteristic(n);tx=await sv.getCharacteristic(w);break}catch(e){rx=tx=null}}
   if(!tx){log('This adapter uses an unknown Bluetooth profile.');return}
+  step='starting notifications';
   await rx.startNotifications();
+  step='talking to the adapter';
   rx.addEventListener('characteristicvaluechanged',e=>{buf+=new TextDecoder().decode(e.target.value);if(buf.includes('>')&&done)done()});
   for(const c of ['ATZ','ATE0','ATI','ATRV']){
    buf='';
@@ -51,6 +57,6 @@ $('con').onclick=async()=>{
    await reply;
    log(c+': '+buf.replace(/[>\r\n]+/g,' ').trim());
   }
- }catch(e){log(e.message)}
+ }catch(e){log('Failed while '+step+': '+((e&&e.message)||String(e)))}
 };
 </script></body></html>
