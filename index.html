@@ -12,7 +12,7 @@ h1{margin:0 0 12px;font-size:1.5rem}
 button{font:inherit;padding:14px;margin:6px 0;width:100%;border:0;border-radius:10px;background:var(--card);color:var(--fg)}
 pre{white-space:pre-wrap;background:var(--card);padding:10px;border-radius:10px;min-height:3em}
 </style></head><body>
-<h1>Lightdeck</h1>
+<h1>Lightdeck <small>v3</small></h1>
 <div class="car"><div class="l" id="fl"></div><div class="l" id="fr"></div><div class="l" id="rl"></div><div class="l" id="rr"></div></div>
 <p>Demo sequences light up this screen only. They send nothing to the car.</p>
 <button data-s="wave">Play wave</button>
@@ -31,7 +31,7 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stop();let n=0;c
 $('stop').onclick=stop;
 
 // Common BLE OBD adapter profiles: [service, notify, write]
-const P=[[0xfff0,0xfff1,0xfff2],[0xffe0,0xffe1,0xffe1],[0x18f0,0x2af0,0x2af1]];
+const P=[[0xfff0,0xfff1,0xfff2],[0xffe0,0xffe1,0xffe1],[0x18f0,0x2af0,0x2af1]].map(p=>p.map(u=>'0000'+u.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb'));
 const log=t=>$('log').textContent+='\n'+t;
 let buf='',done;
 $('con').onclick=async()=>{
