@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lightdeck</title>
+<style>
+:root{color-scheme:light;--bg:#e8ecef;--fg:#17212b;--card:#fff;--off:#53606c;--on:#ffb000}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17212b;--fg:#eef2f5;--card:#24313e;--off:#53606c}}
+body{margin:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));font:16px/1.4 system-ui;background:var(--bg);color:var(--fg);max-width:460px;margin-inline:auto}
+h1{margin:0 0 12px;font-size:1.5rem}
+.car{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px;background:#0f161d;padding:28px;border-radius:80px 80px 24px 24px}
+.l{height:36px;border-radius:18px;background:var(--off)}.l.on{background:var(--on);box-shadow:0 0 24px var(--on)}
+button{font:inherit;padding:14px;margin:6px 0;width:100%;border:0;border-radius:10px;background:var(--card);color:var(--fg)}
+pre{white-space:pre-wrap;background:var(--card);padding:10px;border-radius:10px;min-height:3em}
+</style></head><body>
+<h1>Lightdeck</h1>
+<div class="car"><div class="l" id="fl"></div><div class="l" id="fr"></div><div class="l" id="rl"></div><div class="l" id="rr"></div></div>
+<p>Demo sequences light up this screen only. They send nothing to the car.</p>
+<button data-s="wave">Play wave</button>
+<button data-s="alt">Play side to side</button>
+<button data-s="pulse">Play pulse</button>
+<button id="stop">Stop</button>
+<button id="con">Connect adapter</button>
+<pre id="log">Not connected.</pre>
+<script>
+const $=id=>document.getElementById(id), ids=['fl','fr','rl','rr'];
+const S={wave:[['fl'],['fr'],['rr'],['rl']],alt:[['fl','rl'],['fr','rr']],pulse:[ids,[]]};
+let timer;
+const show=a=>ids.forEach(i=>$(i).classList.toggle('on',a.includes(i)));
+function stop(){clearInterval(timer);show([])}
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{stop();let n=0;const f=S[b.dataset.s];const step=()=>show(f[n++%f.length]);step();timer=setInterval(step,400)});
+$('stop').onclick=stop;
+
+// Common BLE OBD adapter profiles: [service, notify, write]
+const P=[[0xfff0,0xfff1,0xfff2],[0xffe0,0xffe1,0xffe1],[0x18f0,0x2af0,0x2af1]];
+const log=t=>$('log').textContent+='\n'+t;
+let buf='',done;
+$('con').onclick=async()=>{
+ if(!navigator.bluetooth){log('No Web Bluetooth here. On iPhone, open this page in Bluefy.');return}
+ try{
+  const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:P.map(p=>p[0])});
+  const g=await d.gatt.connect();
+  let rx,tx;
+  for(const[s,n,w]of P){try{const sv=await g.getPrimaryService(s);rx=await sv.getCharacteristic(n);tx=await sv.getCharacteristic(w);break}catch(e){rx=tx=null}}
+  if(!tx){log('This adapter uses an unknown Bluetooth profile.');return}
+  await rx.startNotifications();
+  rx.addEventListener('characteristicvaluechanged',e=>{buf+=new TextDecoder().decode(e.target.value);if(buf.includes('>')&&done)done()});
+  for(const c of ['ATZ','ATE0','ATI','ATRV']){
+   buf='';
+   const reply=new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('Adapter did not reply to '+c)),5000);done=()=>{clearTimeout(t);ok()}});
+   await tx.writeValue(new TextEncoder().encode(c+'\r'));
+   await reply;
+   log(c+': '+buf.replace(/[>\r\n]+/g,' ').trim());
+  }
+ }catch(e){log(e.message)}
+};
+</script></body></html>
